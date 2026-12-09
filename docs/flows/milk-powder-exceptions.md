@@ -302,7 +302,7 @@ Nếu phần còn lại không về theo hứa:
 |---|---|---|
 | Khách tự trừ vì có lý do: hàng móp, thiếu lon, khuyến mãi chưa được trả | 65.30.100.060 Manage customer deductions on payments | Ghi phần chênh lệch thành deduction, chuyển cho bán hàng hoặc CSKH xác minh. Nếu khách đúng: lập credit note theo [nhánh 3](#3-khách-trả-hàng-hoặc-khiếu-nại), rồi cấn trừ credit note với phần còn mở |
 | Khách không đồng ý với số nợ | 65.50.080.100 Manually change transaction status to disputed | Hóa đơn ở trạng thái tranh chấp, tách riêng khỏi danh sách đòi nợ thông thường |
-| Lệch vài nghìn đồng do phí chuyển khoản | AR parameters > Settlement > **Maximum penny difference** | Phần lệch dưới mức này tự ghi vào tài khoản chênh lệch khi cấn trừ: Nợ 6427 / Có 131 |
+| Lệch vài nghìn đồng do phí chuyển khoản | Accounts receivable parameters > Settlement > **Maximum penny difference** | Phần lệch không vượt mức này được ghi vào tài khoản *Penny difference* khi cấn trừ. Tài khoản này khai ở General ledger > Posting setup > **Accounts for automatic transactions**, map tới 6427: Nợ 6427 / Có 131 |
 | Không thu được, đủ điều kiện xóa nợ | 65.30.200.100 Write off a single transaction | Nợ 2293 (phần đã lập dự phòng), Nợ 6426 (phần chưa lập) / Có 131. Sau khi xóa vẫn theo dõi ngoài bảng ít nhất 10 năm |
 
 ### 5b. Trả trước và trả thừa
@@ -348,7 +348,7 @@ NPP-HCM vừa là khách vừa là NCC: nhà máy thuê NPP-HCM trưng bày sả
 
 | # | Vai trò | Menu path | Làm gì, trường chính | Bút toán (đ) |
 |---|---|---|---|---|
-| 1 | AP | Tạo NCC `V-NPPHCM`. Trên khách NPP-HCM, điền **Vendor account** = `V-NPPHCM` | Cần hai mã vì 131 và 331 là hai sổ riêng. Liên kết này cũng là thứ *Reimbursement* ở 5b dùng | |
+| 1 | AP | Tạo NCC `V-NPPHCM`. Trên khách NPP-HCM, FastTab **Miscellaneous details**, điền **Vendor account** = `V-NPPHCM` | Cần hai mã vì 131 và 331 là hai sổ riêng. Liên kết này cũng là thứ *Reimbursement* ở 5b dùng | |
 | 2 | AP | Hóa đơn dịch vụ trưng bày từ NPP-HCM (invoice journal hoặc pending invoice không có PO) | Ngày 30/11 | Nợ 6418: 100.000.000, Nợ 1331: 10.000.000 / Có 331 V-NPPHCM: 110.000.000 |
 | 3 | TD + AP | Biên bản đối chiếu và bù trừ công nợ, hai bên ký | Ghi rõ số hóa đơn hai bên, số tiền bù trừ 110.000.000 | |
 | 4 | TD | Netting agreement (65.30.130.100) hoặc net payments (75.50.090.800). Cách thủ công: General journal, một dòng ghi Nợ 331 V-NPPHCM, dòng kia ghi Có 131 NPP-HCM, mỗi dòng cấn trừ vào hóa đơn của mình | | Nợ 331 V-NPPHCM / Có 131 NPP-HCM: 110.000.000 |
