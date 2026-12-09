@@ -73,6 +73,8 @@ SO chuyển sang **Invoiced**, document status **Invoice**. Dư nợ của NPP-H
 
 Không cấn trừ (settle) thì 131 vẫn đúng tổng số, nhưng INV-26-0412 trên sổ chi tiết vẫn hiện là chưa thu. Báo cáo tuổi nợ sẽ sai, và hạn mức tín dụng của khách không được giải phóng.
 
+Khách trả thiếu, trả trước, trả thừa, trả sớm để hưởng chiết khấu, hoặc bù trừ với công nợ phải trả: xem [nhánh ngoại lệ 5](../milk-powder-exceptions.md#5-thu-tiền-không-khớp-hóa-đơn).
+
 ## 7d. Truy xuất lô
 
 | Câu hỏi | Vai trò | Menu path | Làm gì | Kết quả trong ví dụ |

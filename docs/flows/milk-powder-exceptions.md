@@ -1,11 +1,12 @@
 # Luồng sữa bột: các nhánh ngoại lệ
 
-Phần tiếp theo của [luồng chính](milk-powder-order-to-delivery.md). Luồng chính chỉ đi theo đường suôn sẻ: hàng về đủ, QC đạt, khách nhận hàng. Tài liệu này nói về 4 trường hợp lệch khỏi đường đó, theo thứ tự xảy ra trong luồng:
+Phần tiếp theo của [luồng chính](milk-powder-order-to-delivery.md). Luồng chính chỉ đi theo đường suôn sẻ: hàng về đủ, QC đạt, khách nhận hàng. Tài liệu này nói về 5 trường hợp lệch khỏi đường đó, theo thứ tự xảy ra trong luồng:
 
 1. [Nhận thiếu, giao trễ, hàng hỏng ở cửa kho](#1-nhận-thiếu-giao-trễ-hàng-hỏng-ở-cửa-kho) (bước 3–4)
 2. [QC BTP không đạt](#2-qc-btp-không-đạt) (bước 5)
 3. [Khách trả hàng hoặc khiếu nại](#3-khách-trả-hàng-hoặc-khiếu-nại) (sau bước 6)
 4. [Thu hồi do NCC báo lô vi chất có vấn đề](#4-thu-hồi-do-ncc-báo-lô-vi-chất-có-vấn-đề) (bất kỳ lúc nào)
+5. [Thu tiền không khớp hóa đơn](#5-thu-tiền-không-khớp-hóa-đơn): trả một phần, trả trước hoặc trả thừa, chiết khấu thanh toán, bù trừ hai chiều (bước 7)
 
 Giả định giữ nguyên như luồng chính. NVL **không QC đầu vào**. BTP và thành phẩm là cùng một mã hàng và cùng số lô, chỉ khác inventory status. NLHH (premix) là nguyên liệu, không QC. Mọi mã `xx.xx.xxx` đều có trong `d365-bpc/catalog.jsonl`.
 
@@ -239,9 +240,135 @@ flowchart LR
 | Trả vitamin cho NCC | Nợ Phải trả NCC (hoặc Hàng mua chưa có hóa đơn) / Có Kho NVL |
 | NCC bồi hoàn chi phí thu hồi | Nợ Phải thu NCC (hoặc trừ vào Phải trả) / Có Thu nhập khác hoặc giảm chi phí |
 
+## 5. Thu tiền không khớp hóa đơn
+
+Ở luồng chính, ngày 25/12 NPP-HCM chuyển đúng 3.960.000.000 đ, đúng hạn, và kế toán cấn trừ toàn bộ vào INV-26-0412 ([bước 7c](milk-powder-detail/07-cash-and-trace.md#7c-thanh-toán-tháng-12)). Nhánh này gồm 4 trường hợp số tiền hoặc thời điểm nhận tiền không khớp với hóa đơn. Nhánh này không đụng tới tồn kho. Nó chỉ thay đổi công nợ 131/331, cách cấn trừ, và hạn mức tín dụng còn lại của khách.
+
+**Trả thiếu khác trả sau.** Mua chịu 30 ngày đã là trả sau, và đó là đường suôn sẻ. Trả thiếu là tới hạn khách trả ít hơn số trên hóa đơn. Phần còn lại hoặc được trả sau (5a), hoặc khách tự trừ vì có tranh chấp, hoặc không bao giờ thu được. Vì vậy tên đúng của trường hợp hay gặp nhất là "trả một phần, phần còn lại trả sau".
+
+| Trường hợp | Khi nào | Số tiền khách chuyển (đ) | Cấn trừ thế nào |
+|---|---|---:|---|
+| 5a. Trả một phần | Tới hạn 25/12 | 2.000.000.000 | Cấn trừ một phần, hóa đơn còn mở 1.960.000.000 |
+| 5b. Trả trước, trả thừa | Trước khi có hóa đơn, hoặc chuyển dư | 1.188.000.000 trước, sau đó 2.812.000.000 | Tiền về trước nằm treo, cấn trừ khi có hóa đơn. Phần thừa nằm chờ |
+| 5c. Chiết khấu thanh toán | Trả sớm, trước 5/12 | 3.920.400.000 | Cấn trừ đủ hóa đơn, 1% chiết khấu ghi vào chi phí tài chính |
+| 5d. Bù trừ hai chiều | Khách cũng là NCC | 3.850.000.000 | Phần phải trả cho NPP-HCM được trừ vào phần phải thu |
+
+```mermaid
+flowchart LR
+  INV["INV-26-0412<br/>3.960.000.000, hạn 25/12"]
+  PAY{"Tiền về<br/>65.30.100.010"}
+  FULL["Đủ, đúng hạn<br/>luồng chính"]
+  PART["5a. Thiếu<br/>cấn trừ một phần"]
+  OPEN["Còn mở 1.960.000.000<br/>quá hạn từ 26/12"]
+  DISP["65.50.080.100<br/>Đánh dấu tranh chấp"]
+  WO["65.30.200.100<br/>Xóa nợ"]
+  PRE["5b. Về trước hóa đơn<br/>65.30.110.100"]
+  OVER["5b. Thừa<br/>dư có 131"]
+  REF["65.30.120.400<br/>Hoàn qua AP"]
+  CD["5c. Sớm trước 5/12<br/>65.30.100.040"]
+  NET["5d. Bù trừ với 331<br/>65.30.130.100"]
+  INV --> PAY
+  PAY -- "đủ" --> FULL
+  PAY -- "thiếu" --> PART --> OPEN
+  OPEN -- "khách trả nốt" --> FULL
+  OPEN -- "khách không đồng ý số nợ" --> DISP
+  OPEN -- "không thu được" --> WO
+  PRE --> PAY
+  PAY -- "thừa" --> OVER --> REF
+  PAY -- "sớm" --> CD
+  PAY -- "có công nợ ngược" --> NET
+```
+
+### 5a. Trả một phần, phần còn lại trả sau
+
+Ngày 25/12, NPP-HCM chuyển 2.000.000.000 đ và hứa trả nốt 1.960.000.000 đ vào 10/1.
+
+| # | Vai trò | Menu path | Làm gì, trường chính | Kết quả |
+|---|---|---|---|---|
+| 1 | TD | Accounts receivable > Payments > **Customer payment journal** (65.30.100.010) | Dòng thanh toán: Account = NPP-HCM, **Credit** = 2.000.000.000 | |
+| 2 | TD | Trên dòng > **Settle transactions** (65.30.130.200) | Đánh dấu INV-26-0412, sửa **Amount to settle** = 2.000.000.000. Để nguyên số mặc định là sai: D365 sẽ đề xuất cấn trừ toàn bộ số dư hóa đơn | INV-26-0412 còn mở 1.960.000.000 |
+| 3 | TD | Post | | Nợ 112 / Có 131: 2.000.000.000 |
+| 4 | TD | Credit and collections > **Collections** > NPP-HCM | Ghi lời hứa trả nợ vào activity hoặc collection note, ngày 10/1 | Người phụ trách thu nợ thấy được |
+
+Phần còn lại ảnh hưởng tới ba chỗ:
+
+- **Tuổi nợ.** Từ 26/12, 1.960.000.000 nằm ở cột *quá hạn 1–30 ngày*.
+- **Hạn mức.** Dư nợ còn 800.000.000 (đơn cũ) + 1.960.000.000 = 2.760.000.000, nên hạn mức còn trống 2.240.000.000. Đơn mới lớn hơn số này sẽ bị giữ ở checkpoint confirm.
+- **Quy tắc chặn đơn.** Setup chặn đơn khi có nợ quá hạn trên 15 ngày (65.50.050.100). Nếu tới 10/1 NPP-HCM chưa trả nốt thì mọi đơn mới tạo từ ngày 10/1 đều vào hàng chờ duyệt tín dụng, kể cả đơn nhỏ.
+
+Nếu phần còn lại không về theo hứa:
+
+| Tình huống | Mã | Xử lý |
+|---|---|---|
+| Khách tự trừ vì có lý do: hàng móp, thiếu lon, khuyến mãi chưa được trả | 65.30.100.060 Manage customer deductions on payments | Ghi phần chênh lệch thành deduction, chuyển cho bán hàng hoặc CSKH xác minh. Nếu khách đúng: lập credit note theo [nhánh 3](#3-khách-trả-hàng-hoặc-khiếu-nại), rồi cấn trừ credit note với phần còn mở |
+| Khách không đồng ý với số nợ | 65.50.080.100 Manually change transaction status to disputed | Hóa đơn ở trạng thái tranh chấp, tách riêng khỏi danh sách đòi nợ thông thường |
+| Lệch vài nghìn đồng do phí chuyển khoản | AR parameters > Settlement > **Maximum penny difference** | Phần lệch dưới mức này tự ghi vào tài khoản chênh lệch khi cấn trừ: Nợ 6427 / Có 131 |
+| Không thu được, đủ điều kiện xóa nợ | 65.30.200.100 Write off a single transaction | Nợ 2293 (phần đã lập dự phòng), Nợ 6426 (phần chưa lập) / Có 131. Sau khi xóa vẫn theo dõi ngoài bảng ít nhất 10 năm |
+
+### 5b. Trả trước và trả thừa
+
+**Trả trước.** Hợp đồng yêu cầu NPP-HCM đặt cọc 30% giá trị đơn khi confirm SO-26-0412 (30% × 3.960.000.000 = 1.188.000.000). Ở Việt Nam, khi nhận tiền trước để bán hàng hóa thì chưa phải xuất hóa đơn GTGT. Hóa đơn xuất khi giao hàng, như luồng chính.
+
+| # | Vai trò | Menu path | Làm gì, trường chính | Kết quả |
+|---|---|---|---|---|
+| 1 | TD | Customer payment journal (65.30.110.100) | Dòng: Account = NPP-HCM, Credit = 1.188.000.000, tick **Prepayment journal voucher**. **Posting profile** = profile trả trước, map tới 131 chi tiết "khách trả trước". Không tính thuế trên khoản trả trước | Nợ 112 / Có 131 trả trước: 1.188.000.000 |
+| 2 | BH | SO-26-0412 > **Sell** > **Settle transactions** (65.30.130.300) | Đánh dấu khoản trả trước ngay trên SO | Khi post hóa đơn, D365 tự cấn trừ |
+| 3 | BH | Post INV-26-0412 ngày 25/11 | Như luồng chính | Hóa đơn 3.960.000.000 được cấn trừ ngay 1.188.000.000, còn mở 2.772.000.000 |
+
+Khoản trả trước làm giảm dư nợ, nên hạn mức lúc confirm đơn rộng hơn: 800.000.000 + 3.960.000.000 − 1.188.000.000 = 3.572.000.000. Nếu khách là khách mới hoặc đã vượt hạn mức, đặt cọc là cách mở đơn mà không cần nâng hạn mức.
+
+**Trả thừa.** Ngày 25/12, NPP-HCM chuyển 2.812.000.000 thay vì 2.772.000.000, thừa 40.000.000. Kế toán cấn trừ đủ 2.772.000.000 vào INV-26-0412. Phần 40.000.000 còn lại nằm thành dư có trên tài khoản NPP-HCM. Có hai cách xử lý:
+
+| Cách | Mã | Bút toán |
+|---|---|---|
+| Để lại, cấn trừ vào hóa đơn kế tiếp | 65.30.130.200 | Không có bút toán mới. Báo cáo tài chính trình bày khoản này ở *Người mua trả tiền trước*, không được bù trừ với 131 dư nợ của khách khác |
+| Hoàn tiền | 65.30.120.400 Transfer customer credit balances to a vendor account and refund through Accounts Payable | Kỳ chạy *Reimbursement* chuyển 40.000.000 sang tài khoản NCC gắn với NPP-HCM, rồi AP chi trả như một khoản phải trả. Tổng hợp lại: Nợ 131 / Có 112: 40.000.000 |
+
+### 5c. Chiết khấu thanh toán
+
+Hợp đồng ghi điều khoản *1% nếu trả trong 10 ngày, còn lại trả trong 30 ngày*. Hóa đơn ngày 25/11, nên hạn hưởng chiết khấu là 5/12. NPP-HCM chuyển tiền ngày 3/12.
+
+**Không nhầm với chiết khấu thương mại.** Chiết khấu thương mại giảm giá bán ngay trên hóa đơn, ghi vào 5211 và làm giảm VAT đầu ra. Chiết khấu thanh toán là chi phí tài chính để thu tiền sớm. Nó ghi vào 635 và **không** làm thay đổi VAT đã kê khai.
+
+| # | Vai trò | Menu path | Làm gì, trường chính | Kết quả |
+|---|---|---|---|---|
+| 1 | TD | Accounts receivable > Payments setup > **Cash discounts** (65.05.090.100) | Mã `1%10`: 1%, 10 ngày. **Main account for customer discounts** = 635 | |
+| 2 | TD | Khách NPP-HCM, FastTab Payment | **Cash discount** = `1%10`. Hóa đơn sẽ mang theo mã này và ngày hạn chiết khấu | INV-26-0412: hạn chiết khấu 5/12, mức 39.600.000 |
+| 3 | TH | General ledger parameters > Sales tax | **Deduct cash discount before sales tax calculation** = No | Chiết khấu tính trên tổng gồm VAT và không đổi thuế, đúng như quy định ở Việt Nam |
+| 4 | TD | Customer payment journal, Settle transactions (65.30.100.040) | Ngày thanh toán 3/12. D365 tự điền **Cash discount amount** = 39.600.000 vì còn trong hạn | |
+| 5 | TD | Post | | Nợ 112: 3.920.400.000, Nợ 635: 39.600.000 / Có 131: 3.960.000.000. Hóa đơn **Closed** |
+
+Nếu khách trả ngày 6/12 nhưng vẫn tự trừ 1% thì D365 không cho chiết khấu, và hóa đơn còn mở 39.600.000. Phần này quay về trường hợp 5a: hoặc đòi tiếp, hoặc người có thẩm quyền đồng ý cho hưởng và ghi tay.
+
+**Phía mua cũng như vậy.** Nếu V-NLC cho 1% khi trả trong 10 ngày, payment proposal (75.50.090.200) có thể chọn theo **ngày hạn chiết khấu** thay vì ngày đến hạn. Trả ngày 24/11: Nợ 331 V-NLC 1.452.000.000 / Có 112 1.437.480.000, Có 515 14.520.000. Chiết khấu được hưởng là doanh thu tài chính, không giảm giá nhập kho.
+
+### 5d. Bù trừ công nợ hai chiều
+
+NPP-HCM vừa là khách vừa là NCC: nhà máy thuê NPP-HCM trưng bày sản phẩm ở cửa hàng tháng 11, phí 100.000.000 đ cộng VAT 10%. Hai bên ký biên bản bù trừ, nên NPP-HCM chỉ chuyển phần chênh lệch.
+
+| # | Vai trò | Menu path | Làm gì, trường chính | Bút toán (đ) |
+|---|---|---|---|---|
+| 1 | AP | Tạo NCC `V-NPPHCM`. Trên khách NPP-HCM, điền **Vendor account** = `V-NPPHCM` | Cần hai mã vì 131 và 331 là hai sổ riêng. Liên kết này cũng là thứ *Reimbursement* ở 5b dùng | |
+| 2 | AP | Hóa đơn dịch vụ trưng bày từ NPP-HCM (invoice journal hoặc pending invoice không có PO) | Ngày 30/11 | Nợ 6418: 100.000.000, Nợ 1331: 10.000.000 / Có 331 V-NPPHCM: 110.000.000 |
+| 3 | TD + AP | Biên bản đối chiếu và bù trừ công nợ, hai bên ký | Ghi rõ số hóa đơn hai bên, số tiền bù trừ 110.000.000 | |
+| 4 | TD | Netting agreement (65.30.130.100) hoặc net payments (75.50.090.800). Cách thủ công: General journal, một dòng ghi Nợ 331 V-NPPHCM, dòng kia ghi Có 131 NPP-HCM, mỗi dòng cấn trừ vào hóa đơn của mình | | Nợ 331 V-NPPHCM / Có 131 NPP-HCM: 110.000.000 |
+| 5 | TD | Customer payment journal ngày 25/12 | Cấn trừ phần còn lại của INV-26-0412 | Nợ 112 / Có 131: 3.850.000.000 |
+
+Phải có biên bản bù trừ vì hai lý do. Thứ nhất, kiểm toán cần chứng từ cho bút toán Nợ 331 / Có 131. Thứ hai, VAT đầu vào 10.000.000 chỉ được khấu trừ khi hóa đơn từ 20 triệu trở lên được thanh toán không dùng tiền mặt. Bù trừ công nợ được tính là thanh toán không dùng tiền mặt nếu hợp đồng có điều khoản bù trừ và có biên bản bù trừ.
+
+### Các trường hợp thu tiền khác không đi sâu
+
+| Trường hợp | Mã | Ghi chú |
+|---|---|---|
+| Ghi thu nhầm khách, hoặc ngân hàng trả lại khoản thu | 75.50.110.200 Reverse a payment using a payment journal, 65.50.080.300 Handle NSF payments | Đảo khoản thu. Hóa đơn tự mở lại, tuổi nợ tính tiếp từ ngày hóa đơn |
+| Hóa đơn bằng ngoại tệ | 90.60.060.100 Perform customer open transactions currency revaluations | Khi cấn trừ, D365 tự ghi chênh lệch tỷ giá đã thực hiện: lãi ghi Có 515, lỗ ghi Nợ 635. Cuối kỳ đánh giá lại phần còn mở ([bước 8](milk-powder-detail/08-period-close.md)) |
+| Phía mua trả nhầm, phải hủy lệnh chi | 75.50.110.100 Cancel supplier payments, 75.50.120.100 Correct a payment | |
+
 ## Nhánh ngoại lệ đổi gì trong MRP
 
-Cả 4 nhánh đều tác động lên MRP qua cùng một đường: **lượng cung khả dụng giảm**. MRP không cần biết lý do. Lô bị chặn, PO bị hủy phần còn lại, hoặc lô bị hủy đều làm cung giảm, và lần chạy MRP sau sẽ sinh planned order bù (50.35.700). Việc của người lập kế hoạch là xem lại các planned order bù này trước khi firm, vì chúng thường cần làm gấp và có thể làm xáo trộn lịch sản xuất đã tối ưu (70.20.030.400).
+Nhánh 1 đến 4 đều tác động lên MRP qua cùng một đường: **lượng cung khả dụng giảm**. MRP không cần biết lý do. Lô bị chặn, PO bị hủy phần còn lại, hoặc lô bị hủy đều làm cung giảm, và lần chạy MRP sau sẽ sinh planned order bù (50.35.700). Việc của người lập kế hoạch là xem lại các planned order bù này trước khi firm, vì chúng thường cần làm gấp và có thể làm xáo trộn lịch sản xuất đã tối ưu (70.20.030.400).
+
+Nhánh 5 không làm thay đổi MRP. Ảnh hưởng gián tiếp duy nhất là qua tín dụng: nếu nợ quá hạn làm đơn mới bị giữ, nhu cầu của đơn đó vẫn nằm trong MRP nhưng chưa được giao.
 
 ## Tóm tắt các nhánh
 
@@ -251,3 +378,4 @@ Cả 4 nhánh đều tác động lên MRP qua cùng một đường: **lượng
 | 2. QC BTP không đạt | QC sau RAF | `Cách ly` → `Chặn` | Tái chế hoặc hủy, CAPA | Nhà máy |
 | 3. Khách trả hàng | Khách | Tùy lý do: `Khả dụng`, `Cách ly` hoặc `Chặn` | Bán lại hoặc hủy, credit note | Nhà máy hoặc khách, tùy nguyên nhân |
 | 4. Thu hồi do NCC | NCC báo | `Chặn` toàn phạm vi | Hủy, trả NCC, đòi bồi hoàn | NCC, theo hợp đồng |
+| 5. Thu tiền không khớp | Kế toán phải thu, lúc cấn trừ | Không đụng tồn kho. Nợ quá hạn có thể chặn đơn mới | Cấn trừ một phần, hoàn tiền, chiết khấu, bù trừ hoặc xóa nợ | Nhà máy (chiết khấu, nợ xấu) |
