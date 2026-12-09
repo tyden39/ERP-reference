@@ -82,6 +82,7 @@
     <span><i class="ledger"></i> bút toán về sổ cái</span>
     <span><b class="dec"></b> điểm quyết định</span>
     <span>Sơ đồ chỉ có đường suôn sẻ; nhánh ngoại lệ xem <a href="milk-powder-exceptions.md">milk-powder-exceptions.md</a></span>
+    <span>Thao tác D365 từng bước, một đơn 10.000 lon chạy xuyên suốt: <a href="milk-powder-detail/README.md">milk-powder-detail/</a></span>
   </div>
 </header>
 
@@ -92,7 +93,7 @@
   </div>
 </div>
 
-<footer>Nguồn: <a href="milk-powder-order-to-delivery.md">milk-powder-order-to-delivery.md</a>. Nhánh ngoại lệ (nhận thiếu, QC không đạt, khách trả hàng, thu hồi): <a href="milk-powder-exceptions.md">milk-powder-exceptions.md</a>. Mã scenario tra trong <code>docs/d365-bpc/catalog.jsonl</code>.</footer>
+<footer>Nguồn: <a href="milk-powder-order-to-delivery.md">milk-powder-order-to-delivery.md</a>. Nhánh ngoại lệ (nhận thiếu, QC không đạt, khách trả hàng, thu hồi): <a href="milk-powder-exceptions.md">milk-powder-exceptions.md</a>. Thao tác D365 từng bước (vai trò, menu path, trường cần nhập, trạng thái chứng từ): <a href="milk-powder-detail/README.md">milk-powder-detail/</a>. Tài khoản theo chế độ kế toán Việt Nam, chỉ tính nguyên vật liệu; bảng bút toán đầy đủ ở mục "Chứng từ và bút toán dọc luồng" của bản markdown. Mã scenario tra trong <code>docs/d365-bpc/catalog.jsonl</code>.</footer>
 
 <script>
 const LANES = [
@@ -108,7 +109,7 @@ const LANES = [
 // row = vị trí theo thời gian (trên xuống), step = bước trong tài liệu
 const NODES = [
   { id: "master", lane: "d2r", row: 1, step: 0, kind: "start", code: "40.10 / 40.20 / 40.50", title: "Dữ liệu gốc",
-    note: "Hạn dùng, số lô, thuộc tính lô; công thức 2 cấp; giá thành chuẩn" },
+    note: "Hạn dùng, số lô, thuộc tính lô; công thức 2 cấp; giá thành chuẩn; posting profile: item group → 1521–1524, WIP → 154 có dimension công đoạn (90.10.035.410, 90.10.040.700)" },
   { id: "so", lane: "o2c", row: 1, step: 1, kind: "start", code: "65.20.025", title: "Nhận đơn bán",
     note: "Nhập tay, từ báo giá hoặc hợp đồng khung nhà phân phối" },
   { id: "credit", lane: "o2c", row: 2, step: 1, kind: "decision", code: "65.50.060", title: "Kiểm tra hạn mức tín dụng",
@@ -122,39 +123,41 @@ const NODES = [
   { id: "po", lane: "s2p", row: 5, step: 3, code: "75.40.030", title: "Đơn mua hàng",
     note: "Từ đề nghị mua hoặc hợp đồng khung (bột sữa gầy nhập khẩu)" },
   { id: "rcv", lane: "i2d", row: 6, step: 4, code: "60.30.010 / 60.30.030", title: "Nhận NVL, cất hàng",
-    note: "Ghi số lô và hạn dùng của NCC; không QC đầu vào, khả dụng ngay" },
+    note: "Ghi số lô và hạn dùng của NCC; không QC đầu vào, khả dụng ngay. Nợ 1521, 1522, 1524 / Có 331 (hàng về chưa có hóa đơn)" },
   { id: "vi", lane: "s2p", row: 7, step: 7, code: "75.50.020", title: "Hóa đơn NCC",
-    note: "Đối chiếu 3 chiều PO – phiếu nhận – hóa đơn" },
+    note: "Đối chiếu 3 chiều PO – phiếu nhận – hóa đơn. Nợ 331 (chưa có hóa đơn), Nợ 1331 / Có 331 (theo NCC)" },
   { id: "pick", lane: "i2d", row: 8, step: 5, code: "60.40.030.400 / 70.30.030.450", title: "Cấp và cân vi chất cho lệnh NLHH",
     note: "Vitamin, khoáng, DHA + chất mang; cân chia chính xác (70.30.030.450)" },
-  { id: "vp", lane: "s2p", row: 8, step: 7, code: "75.50.090", title: "Thanh toán NCC" },
+  { id: "vp", lane: "s2p", row: 8, step: 7, code: "75.50.090", title: "Thanh toán NCC",
+    note: "Nợ 331 / Có 112" },
   { id: "runa", lane: "p2p", row: 9, step: 5, code: "70.30.030 / 70.30.050.200", title: "Lệnh NLHH: tiêu hao vi chất, báo hoàn thành",
-    note: "Premix là nguyên liệu: đóng bao, 1 lô = nhiều bao; không QC, khả dụng ngay" },
+    note: "Premix là nguyên liệu: đóng bao, 1 lô = nhiều bao; không QC, khả dụng ngay. Nợ 154 (công đoạn NLHH) / Có 1522; RAF: Nợ 1523 / Có 154" },
   { id: "store", lane: "i2d", row: 10, step: 5, code: "60.30.030", title: "Cất bao NLHH vào kho NLHH-STORE",
     note: "Luôn vào kho trước; hạn dùng 6 tháng theo lô" },
   { id: "pick2", lane: "i2d", row: 11, step: 5, code: "60.40.030.400", title: "Soạn bao NLHH + NL chính + bao bì ra xưởng",
     note: "Bao NLHH theo FEFO; NL chính: bột sữa gầy, dầu/bột béo, lactose; bao lẻ trả lại kho" },
   { id: "run", lane: "p2p", row: 12, step: 5, code: "70.30.030 / 70.30.050", title: "Lệnh sản phẩm: trộn, đóng lon, nhập kho BTP",
-    note: "Quét mã bao để ghi đúng lô NLHH → lô BTP; BTP vào kho ở trạng thái cách ly (70.60.010.300)" },
+    note: "Quét mã bao để ghi đúng lô NLHH → lô BTP; BTP vào kho ở trạng thái cách ly (70.60.010.300). Nợ 154 (công đoạn sản phẩm) / Có 1521, 1523, 1524; RAF: Nợ 155 / Có 154" },
   { id: "qcp", lane: "p2p", row: 13, step: 5, kind: "decision", code: "70.60.020", title: "QC BTP → thành phẩm",
-    out: [["y", "Đạt → thành phẩm, khả dụng để bán"], ["n", "Không đạt → non-conformance (70.60.070), tái chế lỗi ngoài lon (70.60.060) hoặc hủy (60.50.090.200); MRP sinh lệnh bù"]] },
+    out: [["y", "Đạt → thành phẩm, khả dụng để bán; không có bút toán (cùng mã hàng, cùng giá trị)"], ["n", "Không đạt → non-conformance (70.60.070), tái chế lỗi ngoài lon (70.60.060) hoặc hủy (60.50.090.200, Nợ 632 / Có 155); MRP sinh lệnh bù"]] },
   { id: "end", lane: "p2p", row: 14, step: 5, code: "70.30.070", title: "Kết thúc lệnh, tính giá thành",
-    note: "Chênh lệch với giá chuẩn → variance" },
+    note: "Chênh lệch với giá chuẩn → variance, thường map về 632" },
   { id: "alloc", lane: "i2d", row: 14, step: 6, code: "60.40.015–040", title: "Phân bổ FEFO, soạn, đóng gói",
     note: "Quét số lô bằng máy cầm tay; kèm COA theo khách" },
   { id: "ship", lane: "i2d", row: 15, step: 6, code: "60.40.060–090", title: "Xếp xe, xác nhận giao",
     note: "Lập tải 60.60.010; proof of delivery" },
   { id: "inv", lane: "o2c", row: 16, step: 7, code: "65.30.010", title: "Xuất hóa đơn bán",
-    note: "Căn cứ là packing slip" },
-  { id: "pay", lane: "o2c", row: 17, step: 7, kind: "start done", code: "65.30.100", title: "Thu tiền, cấn trừ công nợ" },
+    note: "Căn cứ là packing slip. Nợ 131 / Có 511, 33311; Nợ 632 / Có 155" },
+  { id: "pay", lane: "o2c", row: 17, step: 7, kind: "start done", code: "65.30.100", title: "Thu tiền, cấn trừ công nợ",
+    note: "Nợ 112 / Có 131" },
   { id: "gl", lane: "r2r", row: 18, step: 7, code: "90", title: "Ghi sổ cái",
-    note: "Kho, WIP, giá vốn, doanh thu, công nợ; tự ghi lúc chứng từ được ghi sổ" },
+    note: "152 (1521–1524), 154, 155, 632, 511, 131, 331, 1331, 33311, 112; tự ghi lúc chứng từ được ghi sổ, tài khoản do posting profile quyết định" },
   { id: "close", lane: "r2r", row: 19, step: 8, code: "90.60.020 / 90.60.060", title: "Chốt giao dịch, khóa tồn kho",
     note: "Kết thúc mọi lệnh mẻ; chốt AP, AR; đánh giá lại công nợ ngoại tệ; inventory close" },
   { id: "recon", lane: "r2r", row: 20, step: 8, kind: "decision", code: "90.60.040", title: "Đối chiếu sổ phụ – sổ cái",
-    out: [["y", "Khớp: WIP lệnh đã kết thúc về 0, kho NVL + NLHH và kho BTP + thành phẩm khớp sổ cái"], ["n", "Lệch → lần về chứng từ (90.70.120.100), bút toán đảo (90.50.050)"]] },
+    out: [["y", "Khớp: WIP lệnh đã kết thúc về 0; 154 từng công đoạn = WIP lệnh dở; 1521–1524 = tồn từng nhóm (1523 = bao NLHH); 155 = BTP + thành phẩm"], ["n", "Lệch → lần về chứng từ (90.70.120.100), bút toán đảo (90.50.050)"]] },
   { id: "fs", lane: "r2r", row: 21, step: 8, code: "90.70.065 / 90.60.090", title: "Phân tích giá thành, lập báo cáo tài chính",
-    note: "Variance theo lệnh NLHH và lệnh sản phẩm; thuế GTGT 90.50.090" },
+    note: "Variance theo lệnh NLHH và lệnh sản phẩm; thuế GTGT 90.50.090: khấu trừ 1331 vào 33311, NLHH tự sản xuất không có VAT đầu vào; kết chuyển 511, 632 sang 911" },
   { id: "lock", lane: "r2r", row: 22, step: 8, kind: "done", code: "90.60.100", title: "Khóa kỳ",
     note: "On hold trong lúc đối chiếu, xong mới khóa hẳn; giá chuẩn mới áp từ kỳ sau (90.50.048.100)" }
 ];
@@ -185,10 +188,10 @@ const EDGES = [
   ["alloc",  "ship",   "v"],
   ["ship",   "inv",    "hv",   "packing slip"],
   ["inv",    "pay",    "v"],
-  ["inv",    "gl",     "hv",   "doanh thu, giá vốn, phải thu", "ledger", { sy: 10 }],
-  ["end",    "gl",     "hv",   "variance",         "ledger"],
-  ["pay",    "gl",     "vh",   "tiền, phải thu",   "ledger", { ty: -10 }],
-  ["vp",     "gl",     "vh",   "phải trả",         "ledger", { ty: 10 }],
+  ["inv",    "gl",     "hv",   "131, 511, 33311, 632", "ledger", { sy: 10 }],
+  ["end",    "gl",     "hv",   "chênh lệch → 632",  "ledger"],
+  ["pay",    "gl",     "vh",   "112 / 131",        "ledger", { ty: -10 }],
+  ["vp",     "gl",     "vh",   "331 / 112",        "ledger", { ty: 10 }],
   ["gl",     "close",  "v",    "cuối kỳ"],
   ["close",  "recon",  "v"],
   ["recon",  "fs",     "v",    "khớp",             "ok"],
